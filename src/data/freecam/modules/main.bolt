@@ -1,0 +1,71 @@
+macro storeUuid:
+  data modify storage freecam uuid.uuid0 set from entity @s UUID[0]
+  data modify storage freecam uuid.uuid1 set from entity @s UUID[1]
+  data modify storage freecam uuid.uuid2 set from entity @s UUID[2]
+  data modify storage freecam uuid.uuid3 set from entity @s UUID[3]
+
+macro deleteUuid:
+  data remove storage freecam uuid
+
+append function_tag minecraft:load{
+  "values": ["freecam:load"],
+}
+function freecam:load:
+  scoreboard objectives add freecam_previousGameType dummy
+  scoreboard objectives add freecam_currentGameType dummy
+  scoreboard objectives add freecam trigger  
+
+append function_tag minecraft:tick{
+  "values": ["freecam:tick"],
+}
+function freecam:tick:
+  execute as @a[scores={freecam=1..}] run function freecam:trigger/
+  scoreboard players enable @a freecam
+  execute as @a run function freecam:player
+
+function freecam:trigger/:
+  scoreboard players set @s freecam 0
+  execute if score @s freecam_currentGameType matches 3..3 run function freecam:trigger/deactivate with entity @s
+  execute unless score @s freecam_currentGameType matches 3..3 run function freecam:trigger/activate
+
+function freecam:trigger/activate:
+  tellraw @s:
+    - text: "[Freecam]"
+      color: "gray"
+    - text: " Activated"
+      color: white
+  gamemode spectator
+
+function freecam:trigger/deactivate:
+  execute if data entity @s {previousPlayerGameType: 0} run gamemode survival
+  execute if data entity @s {previousPlayerGameType: 1} run gamemode creative
+  execute if data entity @s {previousPlayerGameType: 2} run gamemode adventure
+
+  
+function freecam:player:
+  execute store result score @s freecam_currentGameType run data get entity @s playerGameType
+  storeUuid
+  execute if score @s freecam_previousGameType matches 3..3 unless score @s freecam_currentGameType matches 3..3 run function freecam:left_spectator/ with storage freecam uuid
+  execute unless score @s freecam_currentGameType matches 3..3 run function freecam:not_spectator with storage freecam uuid
+  deleteUuid
+  scoreboard players operation @s freecam_previousGameType = @s freecam_currentGameType
+
+function freecam:not_spectator:
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Pos_X set from entity @s Pos[0]
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Pos_Y set from entity @s Pos[1]
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Pos_Z set from entity @s Pos[2]
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Rotation_Yaw set from entity @s Rotation[0]
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Rotation_Pitch set from entity @s Rotation[1]
+  $data modify storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3).Dimension set from entity @s Dimension
+  
+
+function freecam:left_spectator/:
+  $function freecam:left_spectator/teleport with storage freecam players.$(uuid0)$(uuid1)$(uuid2)$(uuid3)
+
+function freecam:left_spectator/teleport:
+  tellraw @s:
+    - text: "[Freecam]"
+      color: "gray"
+    - text: " Teleported back to last position"
+      color: "white"
+  $execute in $(Dimension) run tp @s $(Pos_X) $(Pos_Y) $(Pos_Z) $(Rotation_Yaw) $(Rotation_Pitch)

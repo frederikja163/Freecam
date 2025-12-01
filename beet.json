@@ -1,0 +1,13 @@
+{
+  "name": "freecam",
+  "description": "Freecam for minecraft",
+  "require": ["bolt"],
+  "data_pack": {
+    "load": ["src"]
+  },
+  "pipeline": ["mecha"],
+  "output": "build",
+  "meta": {
+    "bolt": {"entrypoint": "freecam:main"}
+  }
+}
